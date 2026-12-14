@@ -1,9 +1,9 @@
 # MIGRATION_PLAN.md — Migrasi Backend FastAPI → Rust
 
 > Status: **analisis statis selesai** (belum ada implementasi Rust).
-> Sumber yang dianalisis: `D:\ProjectHytam\dv4hack-backend-rust\OldFastAPIBackend` (seluruh file Python dibaca baris per baris).
-> Target: crate Rust `dv4hack-backend-rust` (saat ini hanya `src/main.rs` berisi `Hello, world!`).
-> Catatan: tidak ada file di `OldFastAPIBackend` yang diubah. Tidak ada dependency Rust yang ditambahkan.
+> Sumber yang dianalisis: `D:\ProjectHytam\rust-backend\backend` (seluruh file Python dibaca baris per baris).
+> Target: crate Rust `rust-backend` (saat ini hanya `src/main.rs` berisi `Hello, world!`).
+> Catatan: tidak ada file di `backend` yang diubah. Tidak ada dependency Rust yang ditambahkan.
 
 ---
 
@@ -29,7 +29,7 @@ Karakteristik utama yang menentukan strategi migrasi:
 ### 1.1 Pohon direktori
 
 ```text
-OldFastAPIBackend/
+backend/
 ├── .env                     # DATABASE_URL, API_KEY, ADMIN_USER, ADMIN_PASS, TEST_TOKEN
 ├── main.py                  # bootstrap FastAPI, middleware, create_all, include routers
 ├── requirements.txt         # fastapi, uvicorn, pydantic, python-dotenv, Requests,
@@ -863,7 +863,7 @@ File `.env` aktual berisi 5 key. Semua dibaca lewat `os.getenv`.
 
 Catatan operasional:
 
-- `.env` berada di `OldFastAPIBackend/.env` dan seluruh folder di-`.gitignore`. File tetap ada di disk; jangan commit nilainya.
+- `.env` berada di `backend/.env` dan seluruh folder di-`.gitignore`. File tetap ada di disk; jangan commit nilainya.
 - `python-dotenv` `load_dotenv()` mencari `.env` relatif terhadap file pemanggil (`app/config.py`) ke atas, sehingga tidak bergantung cwd. `dotenvy::dotenv()` default **hanya cwd** → jalankan binary dari root proyek atau pakai path eksplisit.
 - Environment variable proses tetap menang atas `.env`? `load_dotenv()` default `override=False` → env proses yang sudah ada **tidak ditimpa**. `dotenvy::dotenv()` juga tidak override. Konsisten.
 - Untuk Rust, tambahkan env opsional: `RUST_LOG`, `HOST`/`PORT` (atau `BIND_ADDR`), `DATABASE_MAX_CONNECTIONS`, `HTTP_TIMEOUT_*`, `CHEATNETWORK_IMPERSONATE`. Ini **baru**, bukan perilaku lama.

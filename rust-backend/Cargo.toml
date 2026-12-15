@@ -1,3 +1,6 @@
+[features]
+default = []
+
 [package]
 name = "dv4hack-backend-rust"
 version = "0.1.0"

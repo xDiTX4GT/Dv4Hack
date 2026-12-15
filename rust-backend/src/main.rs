@@ -15,6 +15,16 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
+fn init_tracing() {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn,wreq=warn"));
+
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt::layer().with_target(true))
+        .init();
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     config::load_env();
@@ -43,14 +53,4 @@ async fn main() -> Result<()> {
         .context("server axum berhenti dengan error")?;
 
     Ok(())
-}
-
-fn init_tracing() {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn,wreq=warn"));
-
-    tracing_subscriber::registry()
-        .with(filter)
-        .with(fmt::layer().with_target(true))
-        .init();
 }

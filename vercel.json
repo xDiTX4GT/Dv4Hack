@@ -5,6 +5,10 @@
       "root": "backend",
       "framework": "fastapi"
     },
+    "rust-backend": {
+      "root": "rust-backend",
+      "entrypoint": "src/main.rs"
+    },
     "frontend": {
       "root": "frontend",
       "framework": "vite"
@@ -15,6 +19,18 @@
       "source": "/api/(.*)",
       "destination": {
         "service": "backend"
+      }
+    },
+    {
+      "source": "/rust-api",
+      "destination": {
+        "service": "rust-backend"
+      }
+    },
+    {
+      "source": "/rust-api/(.*)",
+      "destination": {
+        "service": "rust-backend"
       }
     },
     {

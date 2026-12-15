@@ -150,45 +150,6 @@ calculation, device identity, Bearer parsing, URL normalization, timestamp
 serialization). Running the server itself needs `DATABASE_URL`, `API_KEY`,
 `ADMIN_USER` and `ADMIN_PASS`.
 
-## Deployment
-
-The Rust binary is a traditional TCP-based service (axum `axum::serve`).
-It is **not a Vercel serverless function** - it requires a fixed host/port.
-
-### Deploying the Rust binary (recommended)
-
-1. Build: `cargo run --release` (or `cargo build --release`)
-2. Run: `dv4hack-backend-rust` (listens on `0.0.0.0:8000` by default)
-3. Required env vars: `DATABASE_URL`, `API_KEY`, `ADMIN_USER`, `ADMIN_PASS`,
-   `APP_TIMEZONE` (default `Asia/Jakarta`), `CACHE_TTL_SECONDS`, `CN_EMULATION`
-   (default `chrome131`), `CN_BASE_URL`, `CN_TIMEOUT_SECONDS`,
-   `CN_USER_TIMEOUT_SECONDS`, `CN_USAGE_CONCURRENCY`
-4. Example `.env` is at `rust-backend/.env.example`
-
-### Running alongside FastAPI on Vercel
-
-The Python FastAPI app remains on Vercel. The Rust binary can be hosted
-externally (e.g., Fly.io, Railway, Render, a VPS, or Docker) and the
-`/api/(.*)` route rewrite pointed at it during cutover.
-
-### Vercel FastAPI setup (unchanged)
-
-The Vercel deployment uses the existing `backend/app` FastAPI code with
-`APIRouter(prefix="/api")`. Routes are:
-
-| Python Route | Rust Equivalent |
-|---|---|
-| `GET /api/status` | `GET /api/status` |
-| `GET /api/quizizz?pin=` | `GET /api/quizizz?pin=` |
-| `GET /api/kahoot?link=` | `GET /api/kahoot?link=` |
-| `POST /api/admin/auth` | `POST /api/admin/auth` |
-| `GET /api/admin/...` | `GET /api/admin/...` |
-
-The prefix `/api` is applied identically in both runtimes (Python:
-`APIRouter(prefix="/api")`; Rust: `.nest("/api", api)` in
-`src/routes/mod.rs`). This ensures zero-code-change cutover - the same
-`/api/(.*)` rewrite can point at either service.
-
 ## Cutover
 
 1. Deploy the Rust binary next to the existing service with `AUTO_MIGRATE=true`

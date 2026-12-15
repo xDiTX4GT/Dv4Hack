@@ -3,7 +3,7 @@ use axum::{Json, extract::State};
 use crate::{
     error::{ApiError, ApiResult},
     extractors::{AdminAuth, ApiPath},
-    models::CacheSummaryRow,
+    models::{CacheSummaryRow},
     schemas::response::{CacheDto, MsgDto},
     state::AppState,
     util::time::iso,
@@ -54,9 +54,9 @@ pub async fn kahoot_clear(
 }
 
 async fn list(state: &AppState, table: &'static str) -> ApiResult<Json<Vec<CacheDto>>> {
-    let rows = sqlx::query_as::<_, CacheSummaryRow>(sqlx::AssertSqlSafe(format!(
-        "SELECT id, pin, updated_at FROM {table} ORDER BY updated_at DESC"
-    )))
+    let rows = sqlx::query_as::<_, CacheSummaryRow>(
+        &format!("SELECT id, pin, updated_at FROM {} ORDER BY updated_at DESC", table)
+    )
     .fetch_all(&state.pool)
     .await?;
 
@@ -72,27 +72,25 @@ async fn list(state: &AppState, table: &'static str) -> ApiResult<Json<Vec<Cache
 }
 
 async fn delete_one(state: &AppState, table: &'static str, pin: &str) -> ApiResult<Json<MsgDto>> {
-    let id: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT id FROM {table} WHERE pin = $1 LIMIT 1"
-    )))
+    let id: Option<i64> = sqlx::query_scalar(
+        &format!("SELECT id FROM {} WHERE pin = $1 LIMIT 1", table)
+    )
     .bind(pin)
     .fetch_optional(&state.pool)
     .await?;
 
     let id = id.ok_or_else(|| ApiError::not_found("Not found"))?;
 
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "DELETE FROM {table} WHERE id = $1"
-    )))
-    .bind(id)
-    .execute(&state.pool)
-    .await?;
+    sqlx::query(&format!("DELETE FROM {} WHERE id = $1", table))
+        .bind(id)
+        .execute(&state.pool)
+        .await?;
 
     Ok(Json(MsgDto::new("Cache dihapus")))
 }
 
 async fn clear(state: &AppState, table: &'static str, message: &str) -> ApiResult<Json<MsgDto>> {
-    sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+    sqlx::query(&format!("DELETE FROM {}", table))
         .execute(&state.pool)
         .await?;
     Ok(Json(MsgDto::new(message)))

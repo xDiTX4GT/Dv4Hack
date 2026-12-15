@@ -105,10 +105,9 @@ async fn proxy(
         return Err(error);
     }
 
-    let cached = sqlx::query_as::<_, CacheRow>(sqlx::AssertSqlSafe(format!(
-        "SELECT response_data, updated_at FROM {} WHERE pin = $1 LIMIT 1",
-        provider.table()
-    )))
+    let cached = sqlx::query_as::<_, CacheRow>(
+        &format!("SELECT response_data, updated_at FROM {} WHERE pin = $1 LIMIT 1", provider.table())
+    )
     .bind(&pin)
     .fetch_optional(&state.pool)
     .await?;
@@ -163,13 +162,12 @@ async fn proxy(
         }
     };
 
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO {} (pin, response_data, created_at, updated_at) \
+    sqlx::query(
+        &format!("INSERT INTO {} (pin, response_data, created_at, updated_at) \
          VALUES ($1, $2, now(), now()) \
          ON CONFLICT (pin) DO UPDATE \
-         SET response_data = EXCLUDED.response_data, updated_at = now()",
-        provider.table()
-    )))
+         SET response_data = EXCLUDED.response_data, updated_at = now()", provider.table())
+    )
     .bind(&pin)
     .bind(data.to_string())
     .execute(&state.pool)

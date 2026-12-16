@@ -7,7 +7,20 @@
     },
     "rust-backend": {
       "root": "rust-backend",
-      "entrypoint": "src/main.rs"
+      "entrypoint": "src/main.rs",
+      "routes": [
+        {
+          "src": "/(.*)",
+          "dest": "/index",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/$1"
+            }
+          ]
+        }
+      ]
     },
     "frontend": {
       "root": "frontend",

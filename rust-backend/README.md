@@ -37,7 +37,10 @@ native build tools required by `btls-sys`/BoringSSL (`cmake`, `clang`/libclang,
 
 `vercel.json` routes `/api/(.*)` to FastAPI and `/rust-api` plus
 `/rust-api/(.*)` to this service. Because the `/rust-api` prefix is nested in
-the Rust router, no path stripping is needed.
+the Rust router, no path stripping is needed. The service-level `routes` entry
+forwards every service request to the `/index` function (where Vercel places the
+classic Rust executable inside a service build) and restores the original
+request path with a `request.path` transform.
 
 ## Build requirements (Windows)
 

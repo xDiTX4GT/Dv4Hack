@@ -3,7 +3,9 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use axum::http::StatusCode;
 use serde_json::Value;
+use wreq::IntoEmulation;
 use wreq::header::{ACCEPT_ENCODING, HeaderMap, HeaderValue, OrigHeaderMap};
+use wreq::http2::{StreamDependency, StreamId};
 use wreq_util::{Emulation, Profile};
 
 use crate::{config::Config, error::ApiError, models::CheatNetworkAccountRow, util::text::snippet};
@@ -47,6 +49,12 @@ const CHROME_HEADER_ORDER: [&str; 14] = [
     "priority",
     "cookie",
 ];
+
+/// Chrome pairs the `priority: u=0, i` request header with a HEADERS-frame
+/// priority of `weight=256, exclusive, dependency=0`. `wreq-util` declares the
+/// same header but emits the weight of `u=1` (220); Cloudflare can tell the
+/// header and the frame apart, so we override the frame to match Chrome.
+const CHROME_PRIORITY_WEIGHT: u8 = 255;
 
 #[derive(Debug, Clone)]
 pub struct CnResponse {
@@ -198,7 +206,7 @@ impl CheatNetworkClient {
     }
 }
 
-fn parse_emulation(profile: &str) -> Emulation {
+fn parse_emulation(profile: &str) -> wreq::Emulation {
     let normalized = profile.to_ascii_lowercase().replace(['_', '-', ' '], "");
     let profile = match normalized.as_str() {
         "chrome129" => Profile::Chrome129,
@@ -219,7 +227,18 @@ fn parse_emulation(profile: &str) -> Emulation {
         }
     };
 
-    Emulation::builder().profile(profile).build()
+    let mut emulation = Emulation::builder()
+        .profile(profile)
+        .build()
+        .into_emulation();
+    if let Some(http2) = emulation.http2_options.as_mut() {
+        http2.headers_stream_dependency = Some(StreamDependency::new(
+            StreamId::zero(),
+            CHROME_PRIORITY_WEIGHT,
+            true,
+        ));
+    }
+    emulation
 }
 
 /// Headers that must be present on every CheatNetwork request so the request

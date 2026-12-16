@@ -101,6 +101,10 @@ not add every header a real Chrome navigation sends. The client therefore sets
 Cloudflare answers with a `403` challenge page instead of JSON even though the
 TLS fingerprint matches.
 
+`wreq-util` also declares `priority: u=0, i` while sending the HEADERS frame
+priority of `u=1` (`weight=220`). Chrome sends `weight=256` for `u=0`, so the
+client overrides the frame priority to keep the header and the frame consistent.
+
 Every upstream `4xx/5xx` is logged with the status, `content-type`,
 `cf-mitigated`, `cf-ray`, and a body snippet, and challenge responses are
 returned as JSON errors that include the `cf-ray`.

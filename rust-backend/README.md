@@ -1,28 +1,43 @@
 # dv4 rust backend
 
-Rust port of the FastAPI service in `../backend`. It serves the same `/api`
-contract, uses the new `dv4` PostgreSQL schema, and keeps the legacy `public`
-tables untouched so rollback is a redeploy away.
+Rust port of the FastAPI service in `../backend`. It serves the same contract
+under `/rust-api` so it can run alongside FastAPI at `/api`, uses the new `dv4`
+PostgreSQL schema, and keeps the legacy `public` tables untouched so rollback is
+a redeploy away.
 
 ## Status
 
 | Area | Python | Rust |
 | --- | --- | --- |
-| `GET /api/status` | yes | yes |
-| `GET /api/check/{token}` | yes | yes |
-| `POST /api/logout` | yes | yes |
-| `GET /api/quizizz?pin=` | yes | yes |
-| `GET /api/kahoot?link=` | yes | yes |
-| `POST /api/admin/auth` | yes | yes |
-| `/api/admin/cheatnetwork/*` | 7 handlers | 7 handlers |
-| `/api/admin/stats/*` | 4 handlers | 4 handlers |
-| `/api/admin/licenses*` | 6 handlers | 6 handlers |
-| `/api/admin/cache/*` | 6 handlers | 6 handlers |
-| `/api/admin/sales*` | 3 handlers | 3 handlers |
-| `/api/admin/usage` | 2 handlers | 2 handlers |
+| `GET /rust-api/status` | yes | yes |
+| `GET /rust-api/check/{token}` | yes | yes |
+| `POST /rust-api/logout` | yes | yes |
+| `GET /rust-api/quizizz?pin=` | yes | yes |
+| `GET /rust-api/kahoot?link=` | yes | yes |
+| `POST /rust-api/admin/auth` | yes | yes |
+| `/rust-api/admin/cheatnetwork/*` | 7 handlers | 7 handlers |
+| `/rust-api/admin/stats/*` | 4 handlers | 4 handlers |
+| `/rust-api/admin/licenses*` | 6 handlers | 6 handlers |
+| `/rust-api/admin/cache/*` | 6 handlers | 6 handlers |
+| `/rust-api/admin/sales*` | 3 handlers | 3 handlers |
+| `/rust-api/admin/usage` | 2 handlers | 2 handlers |
 
 Static assets (`/static`, `/favicon.ico`) stay with the Python app; the Rust
-binary only exposes `/api`.
+binary only exposes `/rust-api`.
+
+## Deploying to Vercel
+
+The binary depends on `vercel_runtime`. When `VERCEL=1` (or
+`VERCEL_IPC_PATH` is set) it starts through the Vercel runtime on
+`VERCEL_DEV_PORT`; local `cargo run` keeps binding `BIND_ADDR`.
+
+`build.sh` runs automatically before Vercel's `cargo build` and installs the
+native build tools required by `btls-sys`/BoringSSL (`cmake`, `clang`/libclang,
+`gcc-c++`, `make`) on Amazon Linux 2023.
+
+`vercel.json` routes `/api/(.*)` to FastAPI and `/rust-api` plus
+`/rust-api/(.*)` to this service. Because the `/rust-api` prefix is nested in
+the Rust router, no path stripping is needed.
 
 ## Build requirements (Windows)
 
@@ -107,10 +122,10 @@ These are deliberate behavior changes, documented per the migration plan:
 1. **Cache TTL is configurable** (`CACHE_TTL_SECONDS`, default 30 days, `0` =
    permanent). Writes use `INSERT ... ON CONFLICT (pin) DO UPDATE` so a stale
    row can never break the proxy with a duplicate key error.
-2. **Reset device clears `last_seen`** as well, matching `/api/logout`.
+2. **Reset device clears `last_seen`** as well, matching `/rust-api/logout`.
 3. **Timestamps are ISO-8601 with `Z`** and `null` instead of the string
-   `"None"`. The admin frontend already parses this (it replaces the space with
-   `T` and adds 8 hours).
+   `"None"`. The admin frontend parses them in `Asia/Jakarta` to match
+   `APP_TIMEZONE`.
 4. **Invalid dates return 422** with a JSON `detail` instead of an uncaught
    `ValueError` turning into a 500.
 5. **API key and admin credentials use constant-time comparison.**
@@ -118,7 +133,7 @@ These are deliberate behavior changes, documented per the migration plan:
    rest of the header is used as-is.
 7. **CheatNetwork account snapshots are fetched in parallel** with a bounded
    concurrency (`CN_USAGE_CONCURRENCY`).
-8. **`limit` on `/api/admin/usage` is validated to 1..=5000**, bad values return
+8. **`limit` on `/rust-api/admin/usage` is validated to 1..=5000**, bad values return
    422.
 9. **`usage_logs.pin` is `TEXT`**, so Kahoot links are no longer truncated at
    200 characters.
@@ -132,7 +147,7 @@ These are deliberate behavior changes, documented per the migration plan:
 13. **License expiry and stats day/month boundaries use `APP_TIMEZONE`**
     instead of naive `date.today()`/`datetime.combine(...)`, so "today" and
     "this month" match the business timezone.
-14. **`/api/status` omits the Authorization header when `TEST_TOKEN` is
+14. **`/rust-api/status` omits the Authorization header when `TEST_TOKEN` is
     empty**, instead of probing with the literal token `None`.
 15. **Blank license code/owner are rejected with 422** instead of being stored
     as empty strings. Blank CheatNetwork account fields keep the old 400.
@@ -155,9 +170,9 @@ serialization). Running the server itself needs `DATABASE_URL`, `API_KEY`,
 1. Deploy the Rust binary next to the existing service with `AUTO_MIGRATE=true`
    (creates `dv4` only).
 2. Run `scripts/migrate_legacy_to_dv4.sql`.
-3. Smoke test through the Rust port (`/api/status`, `/api/check/...`,
-   `/api/admin/auth`, dashboard).
-4. Point the `/api/(.*)` rewrite (or the host) at the Rust service.
+3. Smoke test through the Rust port (`/rust-api/status`, `/rust-api/check/...`,
+   `/rust-api/admin/auth`, dashboard).
+4. Point the `/rust-api/(.*)` rewrite (or the host) at the Rust service.
 5. Keep the Python deployment warm for at least one release cycle.
 
 ## Rollback

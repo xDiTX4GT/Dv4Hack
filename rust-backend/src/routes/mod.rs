@@ -16,7 +16,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state);
 
     Router::new()
-        .nest("/api", api)
+        .nest("/rust-api", api)
         .fallback(fallback)
         .layer(cors())
         .layer(TraceLayer::new_for_http())

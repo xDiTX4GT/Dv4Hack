@@ -13,7 +13,7 @@ const DEFAULT_CN_TIMEOUT_SECONDS: u64 = 20;
 const DEFAULT_CN_USER_TIMEOUT_SECONDS: u64 = 15;
 const DEFAULT_CN_EMULATION: &str = "chrome131";
 const DEFAULT_CN_USAGE_CONCURRENCY: usize = 4;
-const DEFAULT_STATUS_CHECK_URL: &str = "https://dv4hack.vercel.app/api/quizizz";
+const DEFAULT_STATUS_CHECK_URL: &str = "https://dv4hack.vercel.app/rust-api/quizizz";
 const DEFAULT_STATUS_CHECK_PIN: &str = "762095";
 const DEFAULT_STATUS_TIMEOUT_SECONDS: u64 = 20;
 

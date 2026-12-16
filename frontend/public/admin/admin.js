@@ -665,11 +665,13 @@ function deleteCheatnetworkAccount(id) {
   );
 }
 
+const ADMIN_TIME_ZONE = "Asia/Jakarta";
+
 function formatUnixMs(value) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return "—";
   return new Date(numeric).toLocaleString("id-ID", {
-    timeZone: "Asia/Makassar",
+    timeZone: ADMIN_TIME_ZONE,
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -1334,17 +1336,27 @@ function emptyRow(cols, msg, icon = '<i class="fa-solid fa-mailbox"></i>') {
 function formatDate(str) {
   if (!str) return "—";
   try {
-    const d = new Date(str.replace(" ", "T"));
-    d.setHours(d.getHours() + 8); 
+    let normalized = String(str).trim().replace(" ", "T");
+    // Timestamp naive dari backend lama dianggap UTC; Rust sudah mengirim `Z`.
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(normalized)) {
+      normalized += "Z";
+    }
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return str;
     return (
       d.toLocaleDateString("id-ID", {
+        timeZone: ADMIN_TIME_ZONE,
         day: "2-digit",
         month: "long",
         year: "numeric",
       }) +
       " " +
       d
-        .toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+        .toLocaleTimeString("id-ID", {
+          timeZone: ADMIN_TIME_ZONE,
+          hour: "2-digit",
+          minute: "2-digit",
+        })
         .replace(":", ".")
     );
   } catch {

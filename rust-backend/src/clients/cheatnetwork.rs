@@ -3,6 +3,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use axum::http::StatusCode;
 use serde_json::Value;
+use wreq::header::{ACCEPT_ENCODING, HeaderMap, HeaderValue, OrigHeaderMap};
 use wreq_util::{Emulation, Profile};
 
 use crate::{config::Config, error::ApiError, models::CheatNetworkAccountRow, util::text::snippet};
@@ -15,10 +16,44 @@ const CHALLENGE_MARKERS: [&str; 5] = [
     "enable javascript and cookies",
 ];
 
+/// Chrome 131 sends exactly this value. `wreq` would otherwise inject its own
+/// `zstd,gzip,deflate,br`, which is a well-known non-browser signature that
+/// Cloudflare Bot Management scores as automated.
+const CHROME_ACCEPT_ENCODING: &str = "gzip, deflate, br, zstd";
+
+/// Headers Chrome navigations send that `wreq-util`'s Chrome profile does not
+/// add. Omitting them leaves an otherwise browser-shaped request with a
+/// telltale automated header set, which is enough for the Cloudflare challenge
+/// used by `api.cheatnetwork.eu`.
+const CHROME_EXTRA_HEADERS: [(&str, &str); 2] =
+    [("upgrade-insecure-requests", "1"), ("sec-fetch-user", "?1")];
+
+/// Header order used by `curl_cffi`'s `chrome131` impersonation (the client the
+/// Python backend uses in production). Cloudflare fingerprints header order, so
+/// keep this list in sync with what the emulation profile sends.
+const CHROME_HEADER_ORDER: [&str; 14] = [
+    "sec-ch-ua",
+    "sec-ch-ua-mobile",
+    "sec-ch-ua-platform",
+    "upgrade-insecure-requests",
+    "user-agent",
+    "accept",
+    "sec-fetch-site",
+    "sec-fetch-mode",
+    "sec-fetch-user",
+    "sec-fetch-dest",
+    "accept-encoding",
+    "accept-language",
+    "priority",
+    "cookie",
+];
+
 #[derive(Debug, Clone)]
 pub struct CnResponse {
     pub status: u16,
     pub content_type: String,
+    pub cf_mitigated: Option<String>,
+    pub cf_ray: Option<String>,
     pub text: String,
 }
 
@@ -33,10 +68,21 @@ pub struct CheatNetworkClient {
 impl CheatNetworkClient {
     pub fn new(cfg: &Config) -> Result<Self> {
         let emulation = parse_emulation(&cfg.cn_emulation);
-        let client = wreq::Client::builder()
+        let mut builder = wreq::Client::builder()
             .emulation(emulation)
+            .default_headers(browser_headers())
+            .orig_headers(browser_header_order())
             .timeout(cfg.cn_timeout)
-            .redirect(wreq::redirect::Policy::limited(10))
+            .redirect(wreq::redirect::Policy::limited(10));
+
+        if let Some(proxy_url) = &cfg.cn_proxy_url {
+            let proxy = wreq::Proxy::all(proxy_url)
+                .with_context(|| format!("CN_PROXY_URL tidak valid: {proxy_url}"))?;
+            builder = builder.proxy(proxy);
+            tracing::info!("CheatNetwork memakai proxy CN_PROXY_URL");
+        }
+
+        let client = builder
             .build()
             .context("gagal membuat client CheatNetwork (wreq)")?;
 
@@ -90,17 +136,28 @@ impl CheatNetworkClient {
             .await?;
 
         let status = response.status().as_u16();
-        let content_type = response
-            .headers()
-            .get("content-type")
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
+        let content_type = header_value(&response, "content-type").unwrap_or_default();
+        let cf_mitigated = header_value(&response, "cf-mitigated");
+        let cf_ray = header_value(&response, "cf-ray");
         let text = response.text().await?;
+
+        if status >= 400 {
+            tracing::warn!(
+                url,
+                status,
+                content_type,
+                cf_mitigated = cf_mitigated.as_deref().unwrap_or("-"),
+                cf_ray = cf_ray.as_deref().unwrap_or("-"),
+                body = %snippet(&text),
+                "CheatNetwork menolak request"
+            );
+        }
 
         Ok(CnResponse {
             status,
             content_type,
+            cf_mitigated,
+            cf_ray,
             text,
         })
     }
@@ -165,19 +222,65 @@ fn parse_emulation(profile: &str) -> Emulation {
     Emulation::builder().profile(profile).build()
 }
 
+/// Headers that must be present on every CheatNetwork request so the request
+/// matches a real Chrome navigation instead of a generic HTTP client.
+fn browser_headers() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        ACCEPT_ENCODING,
+        HeaderValue::from_static(CHROME_ACCEPT_ENCODING),
+    );
+    for (name, value) in CHROME_EXTRA_HEADERS {
+        headers.insert(name, HeaderValue::from_static(value));
+    }
+    headers
+}
+
+/// Header order applied after the emulation and per-request headers are merged.
+fn browser_header_order() -> OrigHeaderMap {
+    let mut order = OrigHeaderMap::new();
+    for name in CHROME_HEADER_ORDER {
+        order.insert(name);
+    }
+    order
+}
+
+fn header_value(response: &wreq::Response, name: &str) -> Option<String> {
+    response
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string)
+}
+
 pub fn is_challenge(response: &CnResponse) -> bool {
+    if response
+        .cf_mitigated
+        .as_deref()
+        .is_some_and(|value| value.eq_ignore_ascii_case("challenge"))
+    {
+        return true;
+    }
     let text = snippet(&response.text).to_lowercase();
     CHALLENGE_MARKERS.iter().any(|marker| text.contains(marker))
+}
+
+fn challenge_detail(response: &CnResponse) -> String {
+    let mut detail = format!(
+        "CheatNetwork menolak request dari server (Cloudflare challenge, HTTP {})",
+        response.status
+    );
+    if let Some(ray) = &response.cf_ray {
+        detail.push_str(&format!(" [cf-ray {ray}]"));
+    }
+    detail
 }
 
 /// Human readable upstream error used for proxy failures (HTTP 500 in the old
 /// implementation, with the same description the Python client produced).
 pub fn describe_http_error(response: &CnResponse) -> String {
     if is_challenge(response) {
-        return format!(
-            "CheatNetwork menolak request dari server (Cloudflare challenge, HTTP {})",
-            response.status
-        );
+        return challenge_detail(response);
     }
     let snippet = snippet(&response.text);
     if !snippet.is_empty() {
@@ -189,10 +292,7 @@ pub fn describe_http_error(response: &CnResponse) -> String {
 
 pub fn not_json_detail(response: &CnResponse, context: &str) -> String {
     if is_challenge(response) {
-        return format!(
-            "{context} bukan JSON: CheatNetwork menolak request dari server (Cloudflare challenge, HTTP {})",
-            response.status
-        );
+        return format!("{context} bukan JSON: {}", challenge_detail(response));
     }
     let snippet = snippet(&response.text);
     if !snippet.is_empty() {
@@ -216,5 +316,73 @@ fn truthy(value: &Value) -> bool {
         Value::String(text) => !text.is_empty(),
         Value::Array(items) => !items.is_empty(),
         Value::Object(map) => !map.is_empty(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn response(cf_mitigated: Option<&str>, text: &str) -> CnResponse {
+        CnResponse {
+            status: 403,
+            content_type: "text/html".to_string(),
+            cf_mitigated: cf_mitigated.map(str::to_string),
+            cf_ray: Some("8d0f00d0d9d1a2b3".to_string()),
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn browser_headers_match_chrome_navigation() {
+        let headers = browser_headers();
+
+        assert_eq!(
+            headers.get(ACCEPT_ENCODING).unwrap(),
+            CHROME_ACCEPT_ENCODING
+        );
+        assert_eq!(headers.get("upgrade-insecure-requests").unwrap(), "1");
+        assert_eq!(headers.get("sec-fetch-user").unwrap(), "?1");
+    }
+
+    #[test]
+    fn browser_header_order_lists_every_emulated_header() {
+        let order: Vec<String> = browser_header_order()
+            .iter()
+            .map(|(name, _)| name.as_str().to_string())
+            .collect();
+
+        assert_eq!(order, CHROME_HEADER_ORDER);
+        for expected in [
+            "sec-ch-ua",
+            "upgrade-insecure-requests",
+            "user-agent",
+            "accept",
+            "accept-encoding",
+            "cookie",
+        ] {
+            assert!(order.iter().any(|name| name == expected), "{expected}");
+        }
+    }
+
+    #[test]
+    fn challenge_detection_accepts_cf_mitigated_and_body_markers() {
+        assert!(is_challenge(&response(Some("challenge"), "{}")));
+        assert!(is_challenge(&response(
+            None,
+            "<html><title>Just a moment...</title></html>"
+        )));
+        assert!(!is_challenge(&response(
+            None,
+            r#"{"success":false,"message":"Access denied"}"#
+        )));
+    }
+
+    #[test]
+    fn challenge_detail_includes_cf_ray() {
+        let detail = not_json_detail(&response(Some("challenge"), "{}"), "Response CheatNetwork");
+
+        assert!(detail.contains("HTTP 403"));
+        assert!(detail.contains("cf-ray 8d0f00d0d9d1a2b3"));
     }
 }

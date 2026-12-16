@@ -90,6 +90,25 @@ tries `.env` in the working directory, one and two levels up, `backend/.env`,
 and `../backend/.env` (so `cargo run` inside `rust-backend/` picks up the
 existing FastAPI `.env`).
 
+### CheatNetwork / Cloudflare
+
+`api.cheatnetwork.eu` is behind Cloudflare Bot Management. `wreq` already
+reproduces Chrome's TLS and HTTP/2 fingerprints, but the emulation profile does
+not add every header a real Chrome navigation sends. The client therefore sets
+`Accept-Encoding: gzip, deflate, br, zstd`, `Upgrade-Insecure-Requests: 1`,
+`Sec-Fetch-User: ?1`, and replays the same header order as `curl_cffi`'s
+`chrome131` impersonation (the client the Python backend uses). Without those,
+Cloudflare answers with a `403` challenge page instead of JSON even though the
+TLS fingerprint matches.
+
+Every upstream `4xx/5xx` is logged with the status, `content-type`,
+`cf-mitigated`, `cf-ray`, and a body snippet, and challenge responses are
+returned as JSON errors that include the `cf-ray`.
+
+If Cloudflare still challenges the deployment's egress IPs, set `CN_PROXY_URL`
+to an HTTP(S) proxy with a better reputation; the rest of the client
+configuration is unchanged.
+
 ## Database
 
 `migrations/0001_init.sql` creates schema `dv4`:
@@ -154,6 +173,11 @@ These are deliberate behavior changes, documented per the migration plan:
     empty**, instead of probing with the literal token `None`.
 15. **Blank license code/owner are rejected with 422** instead of being stored
     as empty strings. Blank CheatNetwork account fields keep the old 400.
+16. **CheatNetwork requests send the full Chrome header set and order** used by
+    `curl_cffi`'s `chrome131` impersonation. `wreq`'s emulation matches the TLS
+    and HTTP/2 fingerprints but omits `Upgrade-Insecure-Requests`,
+    `Sec-Fetch-User`, and uses its own `Accept-Encoding`; Cloudflare scored that
+    combination as automated and answered with a challenge page.
 
 ## Testing
 

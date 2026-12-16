@@ -37,6 +37,7 @@ pub struct Config {
     pub cn_timeout: Duration,
     pub cn_user_timeout: Duration,
     pub cn_emulation: String,
+    pub cn_proxy_url: Option<String>,
     pub cn_usage_concurrency: usize,
 
     pub status_check_url: String,
@@ -96,6 +97,7 @@ impl Config {
             )?),
             cn_emulation: optional("CN_EMULATION")
                 .unwrap_or_else(|| DEFAULT_CN_EMULATION.to_string()),
+            cn_proxy_url: optional("CN_PROXY_URL"),
             cn_usage_concurrency: parse_or("CN_USAGE_CONCURRENCY", DEFAULT_CN_USAGE_CONCURRENCY)?,
 
             status_check_url: optional("STATUS_CHECK_URL")

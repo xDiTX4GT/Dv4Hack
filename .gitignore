@@ -40,7 +40,6 @@ Thumbs.db
 *.sw?
 
 # Project-specific
-script/
 TODO.md
 BUScriptDH
 Dv4Hack-Legacy.js

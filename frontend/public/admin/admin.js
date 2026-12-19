@@ -90,7 +90,7 @@ async function doLogin() {
   err.style.display = "none";
 
   try {
-    const data = await fetch(`${API_BASE_URL}/rust-api/admin/auth`, {
+    const data = await fetch(`${API_BASE_URL}/api/admin/auth`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: user, password: pass }),
@@ -223,9 +223,9 @@ async function refreshCurrentPage() {
 async function loadDashboard() {
   try {
     const [stats, rev, usg] = await Promise.all([
-      api("/rust-api/admin/stats/dashboard"),
-      api("/rust-api/admin/stats/revenue"),
-      api("/rust-api/admin/stats/usage"),
+      api("/api/admin/stats/dashboard"),
+      api("/api/admin/stats/revenue"),
+      api("/api/admin/stats/usage"),
     ]);
     renderStatCards(stats);
     renderRevenueChart(rev);
@@ -440,7 +440,7 @@ function renderUsageChart(data) {
 
 async function loadRecentActivity() {
   try {
-    const logs = await api("/rust-api/admin/usage?limit=10");
+    const logs = await api("/api/admin/usage?limit=10");
     const container = document.getElementById("recent-activity");
     if (!logs.length) {
       container.innerHTML =
@@ -471,7 +471,7 @@ async function loadCheatnetworkUsage() {
   }
 
   try {
-    cheatnetworkData = await api("/rust-api/admin/cheatnetwork/accounts");
+    cheatnetworkData = await api("/api/admin/cheatnetwork/accounts");
     renderCheatnetworkUsage();
   } catch (e) {
     if (container) {
@@ -556,7 +556,7 @@ function renderCheatnetworkAccountCard(account) {
 }
 
 async function loadCheatnetworkOptions() {
-  cheatnetworkOptions = await api("/rust-api/admin/cheatnetwork/accounts/options");
+  cheatnetworkOptions = await api("/api/admin/cheatnetwork/accounts/options");
   return cheatnetworkOptions;
 }
 
@@ -586,7 +586,7 @@ async function openCheatnetworkModal(id = null) {
 
   if (id) {
     try {
-      const account = await api(`/rust-api/admin/cheatnetwork/accounts/${id}`);
+      const account = await api(`/api/admin/cheatnetwork/accounts/${id}`);
       document.getElementById("cn-name").value = account.name || "";
       document.getElementById("cn-cookie-token").value = account.cookie_token || "";
       document.getElementById("cn-active").value = String(!!account.active);
@@ -611,13 +611,13 @@ async function saveCheatnetworkAccount() {
   btn.disabled = true;
   try {
     if (editingCheatnetworkId) {
-      await api(`/rust-api/admin/cheatnetwork/accounts/${editingCheatnetworkId}`, {
+      await api(`/api/admin/cheatnetwork/accounts/${editingCheatnetworkId}`, {
         method: "PUT",
         body: JSON.stringify({ name, cookie_token, active }),
       });
       toast("Akun CheatNetwork diupdate", "success");
     } else {
-      await api("/rust-api/admin/cheatnetwork/accounts", {
+      await api("/api/admin/cheatnetwork/accounts", {
         method: "POST",
         body: JSON.stringify({ name, cookie_token, active }),
       });
@@ -646,7 +646,7 @@ function deleteCheatnetworkAccount(id) {
     `Hapus akun cookie "${name}"? Token cookie akan ikut terhapus.${linkedText}`,
     async () => {
       try {
-        const result = await api(`/rust-api/admin/cheatnetwork/accounts/${id}`, {
+        const result = await api(`/api/admin/cheatnetwork/accounts/${id}`, {
           method: "DELETE",
         });
         const unlinked = Number(result.unlinked_licenses) || 0;
@@ -683,7 +683,7 @@ function formatUnixMs(value) {
 async function loadLicenses() {
   try {
     const [licenses, options] = await Promise.all([
-      api("/rust-api/admin/licenses"),
+      api("/api/admin/licenses"),
       loadCheatnetworkOptions().catch(() => []),
     ]);
     licenseData = licenses;
@@ -776,7 +776,7 @@ function filterLicenses() {
 
 async function loadDevices() {
   try {
-    licenseData = await api("/rust-api/admin/licenses");
+    licenseData = await api("/api/admin/licenses");
     renderDevices();
   } catch (e) {
     toast("Gagal memuat device: " + e.message, "error");
@@ -892,7 +892,7 @@ async function saveLicense() {
   btn.disabled = true;
   try {
     if (editingLicCode) {
-      await api(`/rust-api/admin/licenses/${editingLicCode}`, {
+      await api(`/api/admin/licenses/${editingLicCode}`, {
         method: "PUT",
         body: JSON.stringify({
           code,
@@ -904,7 +904,7 @@ async function saveLicense() {
       });
       toast("Lisensi diupdate", "success");
     } else {
-      await api("/rust-api/admin/licenses", {
+      await api("/api/admin/licenses", {
         method: "POST",
         body: JSON.stringify({
           code,
@@ -934,7 +934,7 @@ function deleteLicense(code) {
     `Hapus lisensi "${code}"? Tindakan ini tidak bisa dibatalkan.`,
     async () => {
       try {
-        await api(`/rust-api/admin/licenses/${code}`, { method: "DELETE" });
+        await api(`/api/admin/licenses/${code}`, { method: "DELETE" });
         toast("Lisensi dihapus", "success");
         await loadLicenses();
         if (document.getElementById("page-devices")?.classList.contains("active")) {
@@ -958,7 +958,7 @@ function resetDevice(code) {
     `Reset binding untuk token "${code}"? Token akan bisa digunakan di perangkat baru.${deviceInfo}`,
     async () => {
       try {
-        await api(`/rust-api/admin/licenses/${code}/reset-device`, {
+        await api(`/api/admin/licenses/${code}/reset-device`, {
           method: "POST",
         });
         toast(`Device berhasil di-reset untuk "${code}"`, "success");
@@ -985,7 +985,7 @@ function logoutDevice(code) {
     `Logout device dari token "${code}"? Device akan dilepas dari token ini.${deviceInfo}`,
     async () => {
       try {
-        await api(`/rust-api/admin/licenses/${code}/reset-device`, {
+        await api(`/api/admin/licenses/${code}/reset-device`, {
           method: "POST",
         });
         toast(`Device logout dari token "${code}"`, "success");
@@ -1026,7 +1026,7 @@ function switchCacheTab(tab, el) {
 
 async function loadCacheQz() {
   try {
-    cacheQData = await api("/rust-api/admin/cache/quizizz");
+    cacheQData = await api("/api/admin/cache/quizizz");
     renderCacheQz();
   } catch {
     toast("Gagal load cache Quizizz", "error");
@@ -1034,7 +1034,7 @@ async function loadCacheQz() {
 }
 async function loadCacheKh() {
   try {
-    cacheKData = await api("/rust-api/admin/cache/kahoot");
+    cacheKData = await api("/api/admin/cache/kahoot");
     renderCacheKh();
   } catch {
     toast("Gagal load cache Kahoot", "error");
@@ -1091,7 +1091,7 @@ function filterCache(prefix) {
 function deleteCacheItem(type, pin) {
   confirm("Hapus Cache", `Hapus cache "${pin}"?`, async () => {
     try {
-      await api(`/rust-api/admin/cache/${type}/${encodeURIComponent(pin)}`, {
+      await api(`/api/admin/cache/${type}/${encodeURIComponent(pin)}`, {
         method: "DELETE",
       });
       toast("Cache dihapus", "success");
@@ -1109,7 +1109,7 @@ function clearCache(type) {
     `Hapus SEMUA cache ${type}? Semua request akan ambil data baru dari server.`,
     async () => {
       try {
-        await api(`/rust-api/admin/cache/${type}`, { method: "DELETE" });
+        await api(`/api/admin/cache/${type}`, { method: "DELETE" });
         toast(`Cache ${type} dibersihkan`, "success");
         if (type === "quizizz") loadCacheQz();
         else loadCacheKh();
@@ -1122,7 +1122,7 @@ function clearCache(type) {
 
 async function loadSales() {
   try {
-    salesData = await api("/rust-api/admin/sales");
+    salesData = await api("/api/admin/sales");
     renderSales();
     renderSalesStats();
   } catch (e) {
@@ -1226,7 +1226,7 @@ async function saveSale() {
   }
 
   try {
-    await api("/rust-api/admin/sales", {
+    await api("/api/admin/sales", {
       method: "POST",
       body: JSON.stringify({
         license_code: code,
@@ -1248,7 +1248,7 @@ async function saveSale() {
 function deleteSale(id) {
   confirm("Hapus Penjualan", "Hapus record ini?", async () => {
     try {
-      await api(`/rust-api/admin/sales/${id}`, { method: "DELETE" });
+      await api(`/api/admin/sales/${id}`, { method: "DELETE" });
       toast("Dihapus", "success");
       loadSales();
     } catch (e) {
@@ -1259,7 +1259,7 @@ function deleteSale(id) {
 
 async function loadUsage() {
   try {
-    usageData = await api("/rust-api/admin/usage?limit=500");
+    usageData = await api("/api/admin/usage?limit=500");
     renderUsage();
   } catch (e) {
     toast("Gagal memuat usage log", "error");
@@ -1319,7 +1319,7 @@ function clearUsage() {
     "Hapus SEMUA usage log? Tindakan ini tidak bisa dibatalkan.",
     async () => {
       try {
-        await api("/rust-api/admin/usage", { method: "DELETE" });
+        await api("/api/admin/usage", { method: "DELETE" });
         toast("Log dibersihkan", "success");
         loadUsage();
       } catch (e) {

@@ -1649,7 +1649,7 @@ function a0_0x3207() {
     "msExitFullscreen",
     "\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20position:\x20fixed\x20!important;\x20top:\x200\x20!important;\x20left:\x200\x20!important;\x20right:\x200\x20!important;\x20bottom:\x200\x20!important;\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20background:\x20rgba(0,\x200,\x200,\x200.85)\x20!important;\x20display:\x20flex\x20!important;\x20align-items:\x20center\x20!important;\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20justify-content:\x20center\x20!important;\x20z-index:\x209999999\x20!important;\x20font-family:\x20\x27Segoe\x20UI\x27,\x20Inter,\x20system-ui,\x20sans-serif\x20!important;\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20padding:\x2010px\x20!important;\x0a\x20\x20\x20\x20\x20\x20\x20\x20",
     "detail",
-    "https://dv4hack.vercel.app/rust-api",
+    "https://dv4hack.vercel.app/api",
     "<span\x20style=\x22background:#ede9fe;\x20color:#7c3aed;\x20font-size:10px;\x20padding:1px\x205px;\x20border-radius:4px;\x20margin-left:4px;\x20font-weight:bold;\x22>ISIAN</span>",
     "8px",
     "/logout",

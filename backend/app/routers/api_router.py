@@ -11,7 +11,7 @@ from app.services.license_service import get_license, get_license_status
 from app.services.device_binding_service import extract_device_info, validate_and_bind_device
 from app.services.cheatnetwork_service import get_cheatnetwork_account_for_license
 from app.services.http_client import cn_get, cn_json, cn_raise_for_status
-from app.config import CACHE_DURATION, TEST_TOKEN
+from app.config import CACHE_DURATION, TEST_TOKEN, STATUS_CHECK_PIN
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -20,7 +20,7 @@ def status():
     try:
         headers = {"Authorization": f"Bearer {TEST_TOKEN}"}
         res = requests.get(
-            "https://dv4hack.vercel.app/api/quizizz?pin=762095",
+            f"https://dv4hack.vercel.app/api/quizizz?pin={STATUS_CHECK_PIN}",
             headers=headers,
             timeout=20,
         )
